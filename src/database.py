@@ -13,8 +13,8 @@ Tabella utente abbiamo le info di ds e steam,
 Tabella server abbiamo le info del serverDs e quale è il canale levelup,
 Tabella meta abbiamo l'ultimo salvataggio svolto,
 Tabella xp abbiamo gli xp di ogni utente in ogni server, con chiavi esterne verso le altre due tabelle,
-Tabella ruoli abbiamo i ruoli di livello di ogni server (1 server -> n ruoli), con il livello da raggiungere,
-Tabella config_mini abbiamo il ruolo che può creare un mini server (1 per server, scelto dall'admin),
+Tabella ruoli abbiamo i ruoli di livello di ogni server (1 server -> n ruoli), con il livello da raggiungere
+e il flag crea_mini: il ruolo con il flag (al massimo uno per server) può creare un mini server,
 Tabella mini_server abbiamo i mini server (categoria + chat + vocale), al massimo uno per utente e per server.
 '''
 
@@ -43,11 +43,8 @@ CREATE TABLE IF NOT EXISTS ruoli (
     id_ruolo  INTEGER PRIMARY KEY,
     id_server INTEGER NOT NULL REFERENCES server(id_server) ON DELETE CASCADE,
     livello   INTEGER NOT NULL CHECK (livello >= 0),
+    crea_mini INTEGER NOT NULL DEFAULT 0 CHECK (crea_mini IN (0, 1)),
     UNIQUE (id_server, livello)
-);
-CREATE TABLE IF NOT EXISTS config_mini (
-    id_server INTEGER PRIMARY KEY REFERENCES server(id_server) ON DELETE CASCADE,
-    id_ruolo  INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS mini_server (
     id_server        INTEGER NOT NULL REFERENCES server(id_server) ON DELETE CASCADE,
@@ -67,6 +64,13 @@ SELECT id_server, id_utente, xp,
        RANK() OVER (PARTITION BY id_server ORDER BY xp DESC) AS posizione
 FROM xp;
 """)
+
+# Migrazione dei database già esistenti: CREATE TABLE IF NOT EXISTS non aggiunge colonne
+if "crea_mini" not in [c[1] for c in conn.execute("PRAGMA table_info(ruoli)")]:
+    conn.execute("ALTER TABLE ruoli ADD COLUMN crea_mini INTEGER NOT NULL DEFAULT 0 "
+                 "CHECK (crea_mini IN (0, 1))")
+conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_ruoli_mini ON ruoli (id_server) WHERE crea_mini = 1")
+conn.execute("DROP TABLE IF EXISTS config_mini")  # sostituita dal flag crea_mini
 
 dirty = False  # diventa True quando ci sono dati da salvare
 recupero_in_corso = True  # True finché on_ready non ha finito di recuperare i messaggi
@@ -180,19 +184,23 @@ _COLONNE_MINI = "id_server, id_utente, nome, id_categoria, id_testo, id_vocale"
 
 
 def get_ruolo_mini(guild_id: int) -> int | None:
-    """Ruolo che può creare un mini server (None = non configurato)."""
-    riga = conn.execute("SELECT id_ruolo FROM config_mini WHERE id_server = ?", (guild_id,)).fetchone()
+    """Ruolo di livello che può creare un mini server (None = non configurato)."""
+    riga = conn.execute("SELECT id_ruolo FROM ruoli WHERE id_server = ? AND crea_mini = 1",
+                        (guild_id,)).fetchone()
     return riga[0] if riga else None
 
 
 def set_ruolo_mini(guild_id: int, role_id: int | None):
-    """Imposta (o con None rimuove) il ruolo che può creare un mini server."""
-    if role_id is None:
-        conn.execute("DELETE FROM config_mini WHERE id_server = ?", (guild_id,))
-    else:
-        _assicura(guild_id)
-        conn.execute("INSERT INTO config_mini (id_server, id_ruolo) VALUES (?, ?) "
-                     "ON CONFLICT (id_server) DO UPDATE SET id_ruolo = excluded.id_ruolo",
+    """Mette il flag crea_mini su un ruolo di livello (e lo toglie agli altri); con None lo toglie.
+    ValueError se il ruolo non è registrato tra i ruoli di livello."""
+    if role_id is not None:
+        esiste = conn.execute("SELECT 1 FROM ruoli WHERE id_server = ? AND id_ruolo = ?",
+                              (guild_id, role_id)).fetchone()
+        if not esiste:
+            raise ValueError(role_id)
+    conn.execute("UPDATE ruoli SET crea_mini = 0 WHERE id_server = ?", (guild_id,))
+    if role_id is not None:
+        conn.execute("UPDATE ruoli SET crea_mini = 1 WHERE id_server = ? AND id_ruolo = ?",
                      (guild_id, role_id))
     mark_dirty()
 

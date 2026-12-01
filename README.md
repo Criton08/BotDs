@@ -11,7 +11,7 @@ Bot Discord con sistema di livelli e XP. Ogni messaggio dà XP, salendo di livel
 | `/helprank` | Elenca i ruoli del server con livello e XP totali necessari per ottenerli. |
 | `/setlevelchannel [canale]` | Solo admin. Imposta il canale dei messaggi di level up. Senza argomento torna al canale dove scrive l'utente. |
 | `/steam <profilo>` | Collega il tuo account Steam (incolla il link al profilo) e aggiunge il livello Steam al nickname (`Nome [Steam 42]`). |
-| `/setminiruolo [ruolo]` | Solo admin. Imposta il ruolo che può creare un mini server. Senza argomento disattiva la funzione. |
+| `/setminiruolo [ruolo]` | Solo admin. Sceglie quale ruolo di livello (già registrato con `/setrole`) sblocca i mini server. Senza argomento disattiva la funzione. |
 | `/minicrea <nome>` | Crea il tuo mini server (uno a testa). Serve il ruolo scelto dall'admin. |
 | `/miniinvita <utente>` | Fa vedere il tuo mini server a un altro utente. |
 | `/minirimuovi <utente>` | Toglie a un utente l'accesso al tuo mini server. |
@@ -55,7 +55,6 @@ SQLite, file `levels.db` creato all'avvio nella cartella da cui lanci il bot (la
 | `server` | `id_server`, `canale_levelup` |
 | `meta` | `chiave`, `valore` (`ultimo_salvataggio`: orario per recuperare i messaggi persi) |
 | `xp` | `id_server`, `id_utente`, `xp`: XP dell'utente in quel server |
-| `config_mini` | `id_server`, `id_ruolo`: ruolo che può creare un mini server |
 | `mini_server` | `id_server`, `id_utente`, `nome`, id di categoria/chat/vocale, `ultimo_reset`, `ultimo_messaggio` |
 | `classifica` (view) | `id_server`, `id_utente`, `xp`, `posizione`: `RANK()` per server, usata da `/rank` e `/leaderboard` |
 

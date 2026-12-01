@@ -175,13 +175,19 @@ async def ruoli_error(
         raise error
 
 
-@app_commands.command(name="setminiruolo", description="Imposta il ruolo che può creare un mini server (solo admin)")
-@app_commands.describe(ruolo="Ruolo autorizzato; vuoto = disattiva i mini server")
+@app_commands.command(name="setminiruolo", description="Sceglie il ruolo di livello che sblocca i mini server (solo admin)")
+@app_commands.describe(ruolo="Ruolo di livello (già registrato con /setrole); vuoto = disattiva i mini server")
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
 @app_commands.checks.has_permissions(administrator=True)
 async def setminiruolo(interaction: discord.Interaction, ruolo: discord.Role | None = None):
-    set_ruolo_mini(interaction.guild.id, ruolo.id if ruolo else None)
+    try:
+        set_ruolo_mini(interaction.guild.id, ruolo.id if ruolo else None)
+    except ValueError:
+        await interaction.response.send_message(
+            f"{ruolo.mention} non è un ruolo di livello: registralo prima con /setrole.", ephemeral=True
+        )
+        return
     if ruolo:
         msg = f"Chi ha {ruolo.mention} può creare un mini server con /minicrea."
     else:
